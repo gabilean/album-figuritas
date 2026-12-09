@@ -5,6 +5,7 @@ import { figuritasService } from '@/services/figuritasService'
 import { intercambiosService } from '@/services/intercambiosService'
 import { crafteoService } from '@/services/crafteoService'
 import { iaService } from '@/services/iaService'
+import { minijuegoService, TOPE_DIARIO_MINIJUEGO } from '@/services/minijuegoService'
 
 // Ejemplos: 24 (para 24 horas real), 1 (1 hora), 0.0833 (5 minutos), 0.0166 (1 minuto)
 const TIEMPO_COOLDOWN_HORAS = 0.0833 
@@ -63,33 +64,6 @@ export const useAlbumStore = defineStore('album', () => {
     }
     return `${mm}:${ss}`
   })
-
-  function iniciarTimer() {
-    clearInterval(timerInterval)
-
-    const calcularRestante = () => {
-      if (!ultimoReclamoTime.value) {
-        tiempoRestanteSegundos.value = 0
-        return
-      }
-
-      const ahora = Date.now()
-      const transcurrido = ahora - ultimoReclamoTime.value
-      const restanteMs = duracionCooldownMs.value - transcurrido
-
-      if (restanteMs <= 0) {
-        tiempoRestanteSegundos.value = 0
-        clearInterval(timerInterval)
-      } else {
-        tiempoRestanteSegundos.value = Math.ceil(restanteMs / 1000)
-      }
-    }
-
-    calcularRestante()
-    if (tiempoRestanteSegundos.value > 0) {
-      timerInterval = setInterval(calcularRestante, 1000)
-    }
-  }
 
   // --- GETTERS / MÉTRICAS DEL DASHBOARD ---
   const totalCatalogo = computed(() => catalogo.value.length)
@@ -162,6 +136,40 @@ export const useAlbumStore = defineStore('album', () => {
       figurita_ofrecida: mapaCatalogo[String(item.figurita_ofrecida_id)] || null
     }))
   })
+
+  const estadoMinijuego = ref({
+  ilimitado: TOPE_DIARIO_MINIJUEGO === null,
+  ganadosHoy: 0,
+  topeDiario: TOPE_DIARIO_MINIJUEGO,
+  restanteHoy: TOPE_DIARIO_MINIJUEGO
+})
+
+  function iniciarTimer() {
+    clearInterval(timerInterval)
+
+    const calcularRestante = () => {
+      if (!ultimoReclamoTime.value) {
+        tiempoRestanteSegundos.value = 0
+        return
+      }
+
+      const ahora = Date.now()
+      const transcurrido = ahora - ultimoReclamoTime.value
+      const restanteMs = duracionCooldownMs.value - transcurrido
+
+      if (restanteMs <= 0) {
+        tiempoRestanteSegundos.value = 0
+        clearInterval(timerInterval)
+      } else {
+        tiempoRestanteSegundos.value = Math.ceil(restanteMs / 1000)
+      }
+    }
+
+    calcularRestante()
+    if (tiempoRestanteSegundos.value > 0) {
+      timerInterval = setInterval(calcularRestante, 1000)
+    }
+  }
 
   // --- ACCIONES DEL ÁLBUM ---
   async function cargarDatosAlbum(userId) {
@@ -505,6 +513,29 @@ async function fabricarFiguritaPuntual(userId, figuritaId) {
     }
   }
 
+  async function cargarEstadoMinijuego(userId) {
+  if (!userId) return
+  try {
+    estadoMinijuego.value = await minijuegoService.obtenerEstadoDiario(userId)
+  } catch (err) {
+    console.error('Error al cargar estado del minijuego:', err)
+  }
+}
+
+async function registrarResultadoMinijuego(puntajePartido) {
+  const resultado = await minijuegoService.acreditarRecompensa(puntajePartido)
+  if (typeof resultado?.nuevo_saldo_crafteo === 'number') {
+    puntosCrafteo.value = resultado.nuevo_saldo_crafteo
+  }
+  estadoMinijuego.value = {
+    ilimitado: Boolean(resultado?.ilimitado),
+    ganadosHoy: resultado.puntos_hoy ?? estadoMinijuego.value.ganadosHoy,
+    topeDiario: resultado.tope_diario ?? null,
+    restanteHoy: resultado.restante_hoy ?? null
+  }
+  return resultado
+}
+
   return {
     catalogo,
     miColeccion,
@@ -543,6 +574,9 @@ async function fabricarFiguritaPuntual(userId, figuritaId) {
     errorAnalisisIA,
     cargandoDatoCartaId,
     generarAnalisisDashboard,
-    consultarDatoJugadorIA
+    consultarDatoJugadorIA,
+    cargarEstadoMinijuego,
+    registrarResultadoMinijuego,
+    estadoMinijuego
   }
 })

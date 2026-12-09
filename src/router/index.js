@@ -63,8 +63,13 @@ const routes = [
     name: 'crafteo',
     component: () => import('@/views/CrafteoView.vue'),
     meta: { requireAuth: true }
-  }
-
+  },
+  {
+  path: '/minijuego',
+  name: 'minijuego',
+  component: () => import('@/views/MinijuegoView.vue'),
+  meta: { requiresAuth: true }
+}
 ]
 
 export const router = createRouter({

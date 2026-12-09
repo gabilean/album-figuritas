@@ -82,6 +82,9 @@ async function reclamarSobre() {
         <router-link to="/crafteo" class="sidebar-item" active-class="active" @click="menuMovilAbierto = false">
           Crafteo
         </router-link>
+        <router-link to="/minijuego" class="sidebar-item" active-class="active" @click="menuMovilAbierto = false">
+          Minijuego
+        </router-link>
 
         <button
           type="button"
