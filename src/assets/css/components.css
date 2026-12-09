@@ -981,6 +981,7 @@
 
 .minijuego-canvas-wrapper {
   position: relative;
+  width: 100%;
   background-color: var(--color-bg-card);
   border: 1px solid var(--color-border);
   border-radius: 10px;
@@ -1028,6 +1029,13 @@
   border-radius: 6px;
 }
 
+.minijuego-canvas-touch {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: ew-resize;
+}
+
 .minijuego-panel-tactico {
   background-color: var(--color-bg-card);
   border: 1px solid var(--color-border);
@@ -1044,19 +1052,9 @@
   color: var(--color-text-light);
 }
 
-@media (max-width: 900px) {
-  .minijuego-arena {
-    grid-template-columns: 1fr;
-  }
-}
-
-.minijuego-canvas-touch {
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-  cursor: ew-resize;
-}
-
+/* =========================================================================
+   MODO PANTALLA COMPLETA / CANCHA AMPLIADA
+   ========================================================================= */
 .minijuego-arena-fullscreen {
   position: fixed;
   inset: 0;
@@ -1068,18 +1066,31 @@
   align-content: start;
 }
 
-.minijuego-arena-fullscreen .minijuego-canvas {
-  max-height: 78vh;
-  width: auto;
-  max-width: 100%;
+.minijuego-arena-ampliada {
+  grid-template-columns: 1fr;
+}
+
+.minijuego-arena-fullscreen .minijuego-canvas,
+.minijuego-arena-ampliada .minijuego-canvas {
+  width: 100%;
+  max-width: min(100%, 82vh);
+  height: auto;
+  aspect-ratio: 680 / 640;
+}
+
+.minijuego-arena-ampliada .minijuego-panel-tactico {
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
 }
 
 @media (max-width: 900px) {
+  .minijuego-arena,
   .minijuego-arena-fullscreen {
     grid-template-columns: 1fr;
   }
 
   .minijuego-arena-fullscreen .minijuego-canvas {
-    max-height: 62vh;
+    max-width: min(100%, 62vh);
   }
 }
