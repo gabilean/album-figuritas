@@ -5,7 +5,7 @@ import { figuritasService } from '@/services/figuritasService'
 import { intercambiosService } from '@/services/intercambiosService'
 import { crafteoService } from '@/services/crafteoService'
 import { iaService } from '@/services/iaService'
-import { minijuegoService, TOPE_DIARIO_MINIJUEGO } from '@/services/minijuegoService'
+import { minijuegoService, TOPE_DIARIO_MINIJUEGO } from '@/services/miniJuegoService'
 
 // Ejemplos: 24 (para 24 horas real), 1 (1 hora), 0.0833 (5 minutos), 0.0166 (1 minuto)
 const TIEMPO_COOLDOWN_HORAS = 0.0833 
