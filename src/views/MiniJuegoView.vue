@@ -8,6 +8,8 @@ const albumStore = useAlbumStore()
 
 const fase = ref('seleccion')
 const canvasRef = ref(null)
+const arenaRef = ref(null)
+const esPantallaCompleta = ref(false)
 const guardandoResultado = ref(false)
 const resultadoAcreditado = ref(null)
 const errorMinijuego = ref(null)
@@ -35,7 +37,7 @@ const ROLES = [
     key: 'defensor',
     label: 'Defensor',
     palabrasClave: ['defensor', 'defensa', 'lateral', 'central', 'def'],
-    desc: 'Control manual con Flecha Izquierda / Derecha (o A / D).'
+    desc: 'Control manual con dedo / mouse o Flechas (A / D).'
   },
   {
     key: 'mediocampista',
@@ -125,6 +127,7 @@ function autocompletarFormacion() {
 
 onMounted(async () => {
   limpiarFormacion()
+  document.addEventListener('fullscreenchange', sincronizarEstadoFullscreen)
   if (perfil.value?.id) {
     if (albumStore.busqueda !== undefined) albumStore.busqueda = ''
     if (albumStore.filtroPais !== undefined) albumStore.filtroPais = ''
@@ -136,7 +139,7 @@ onMounted(async () => {
 })
 
 // =========================================================================
-// MOTOR DEL PARTIDO EN CANVAS (120s + EQUILIBRIO ANTI-AFK)
+// MOTOR DEL PARTIDO EN CANVAS (120s + TÁCTIL 1 DEDO + PANTALLA COMPLETA)
 // =========================================================================
 const ANCHO = 680
 const ALTO = 640
@@ -159,6 +162,7 @@ const hud = reactive({
 })
 
 const teclas = { izquierda: false, derecha: false }
+let arrastreMouseActivo = false
 let animFrameId = null
 let ultimoTimestamp = 0
 let bannerTimeout = null
@@ -174,6 +178,72 @@ const estadoJuego = {
   defensorRival: { x: ANCHO / 2 - 45, y: 78, w: 90, h: 14, dir: 1, speed: 260 },
   medio: { x: ANCHO / 2 - 55, y: ALTO * 0.56, w: 110, h: 13, dir: 1, speed: 310 },
   delantero: { x: ANCHO / 2 - 50, y: ALTO * 0.26, w: 100, h: 13, dir: -1, speed: 340 }
+}
+
+// =========================================================================
+// CONTROL TÁCTIL (1 DEDO) Y PANTALLA COMPLETA
+// =========================================================================
+function moverDefensorAPosicionPantalla(clientX) {
+  const canvas = canvasRef.value
+  if (!canvas) return
+  const rect = canvas.getBoundingClientRect()
+  if (!rect.width) return
+
+  // Escala la coordenada X táctil/mouse al ancho interno del canvas (680px)
+  const xEnCanvas = ((clientX - rect.left) / rect.width) * ANCHO
+  const nuevaX = xEnCanvas - estadoJuego.defensor.w / 2
+  estadoJuego.defensor.x = Math.max(
+    10,
+    Math.min(ANCHO - estadoJuego.defensor.w - 10, nuevaX)
+  )
+}
+
+function manejarTouchStart(e) {
+  if (e.touches && e.touches.length > 0) {
+    moverDefensorAPosicionPantalla(e.touches[0].clientX)
+  }
+}
+
+function manejarTouchMove(e) {
+  if (e.touches && e.touches.length > 0) {
+    moverDefensorAPosicionPantalla(e.touches[0].clientX)
+  }
+}
+
+function manejarMouseDown(e) {
+  arrastreMouseActivo = true
+  moverDefensorAPosicionPantalla(e.clientX)
+}
+
+function manejarMouseMove(e) {
+  if (!arrastreMouseActivo) return
+  moverDefensorAPosicionPantalla(e.clientX)
+}
+
+function manejarMouseUp() {
+  arrastreMouseActivo = false
+}
+
+function sincronizarEstadoFullscreen() {
+  if (document.fullscreenElement) {
+    esPantallaCompleta.value = true
+  }
+}
+
+async function alternarPantallaCompleta() {
+  const nuevoEstado = !esPantallaCompleta.value
+  esPantallaCompleta.value = nuevoEstado
+
+  try {
+    if (nuevoEstado && arenaRef.value?.requestFullscreen && !document.fullscreenElement) {
+      await arenaRef.value.requestFullscreen()
+    } else if (!nuevoEstado && document.fullscreenElement) {
+      await document.exitFullscreen()
+    }
+  } catch {
+    // En iOS/Safari donde requestFullscreen no está soportado,
+    // el modo CSS (.minijuego-arena-fullscreen) cubre toda la pantalla igual.
+  }
 }
 
 function obtenerAnchoArcoAmigo() {
@@ -287,6 +357,9 @@ function manejarKeyDown(e) {
     e.preventDefault()
     teclas.derecha = true
   }
+  if (e.key === 'Escape' && esPantallaCompleta.value) {
+    alternarPantallaCompleta()
+  }
 }
 
 function manejarKeyUp(e) {
@@ -329,6 +402,7 @@ async function iniciarPartido() {
 
   window.addEventListener('keydown', manejarKeyDown)
   window.addEventListener('keyup', manejarKeyUp)
+  window.addEventListener('mouseup', manejarMouseUp)
   ultimoTimestamp = performance.now()
   animFrameId = requestAnimationFrame(loopJuego)
 }
@@ -416,7 +490,6 @@ function actualizarFisicas(dt) {
   const arcoAmigoMinX = (ANCHO - anchoArcoAmigo) / 2
   const arcoAmigoMaxX = arcoAmigoMinX + anchoArcoAmigo
 
-  // El arquero propio cubre solo una parte del arco para que el Defensor manual sea indispensable
   estadoJuego.defensor.w = hud.especialActivo.defensor > 0 ? 195 : 120
   estadoJuego.arquero.w = hud.especialActivo.arquero > 0
     ? Math.round(anchoArcoAmigo * 0.65)
@@ -435,7 +508,6 @@ function actualizarFisicas(dt) {
     estadoJuego.arquero.dir = -1
   }
 
-  // El arquero rival siempre permanece activo cubriendo un tercio del arco rival
   estadoJuego.arqueroRival.w = Math.max(48, Math.round(anchoArcoRival * 0.35))
   estadoJuego.arqueroRival.x += estadoJuego.arqueroRival.dir * estadoJuego.arqueroRival.speed * dt
   if (estadoJuego.arqueroRival.x <= arcoRivalMinX) {
@@ -573,6 +645,10 @@ function dibujarCancha() {
   ctx.arc(ANCHO / 2, ALTO / 2, 65, 0, Math.PI * 2)
   ctx.stroke()
 
+  // Zona táctil sutil en el área baja para guiar el arrastre con el dedo
+  ctx.fillStyle = 'rgba(112, 169, 161, 0.08)'
+  ctx.fillRect(12, ALTO - 115, ANCHO - 24, 103)
+
   const anchoArcoRival = obtenerAnchoArcoRival()
   const arcoRivalX = (ANCHO - anchoArcoRival) / 2
   ctx.fillStyle = 'rgba(217, 83, 79, 0.6)'
@@ -650,6 +726,14 @@ function loopJuego(timestamp) {
 
 async function finalizarPartido() {
   detenerLoop()
+  if (document.fullscreenElement) {
+    try {
+      await document.exitFullscreen()
+    } catch {
+      // Ignorar si ya salió de pantalla completa
+    }
+  }
+  esPantallaCompleta.value = false
   fase.value = 'finalizado'
   guardandoResultado.value = true
   try {
@@ -669,11 +753,13 @@ function detenerLoop() {
   }
   window.removeEventListener('keydown', manejarKeyDown)
   window.removeEventListener('keyup', manejarKeyUp)
+  window.removeEventListener('mouseup', manejarMouseUp)
 }
 
 onUnmounted(() => {
   detenerLoop()
   clearTimeout(bannerTimeout)
+  document.removeEventListener('fullscreenchange', sincronizarEstadoFullscreen)
 })
 </script>
 
@@ -828,19 +914,41 @@ onUnmounted(() => {
         </template>
       </section>
 
-      <!-- FASE 2: PARTIDO EN VIVO -->
-      <section v-else-if="fase === 'jugando'" class="minijuego-arena">
+      <!-- FASE 2: PARTIDO EN VIVO (CON PANTALLA COMPLETA Y CONTROL TÁCTIL) -->
+      <section
+        v-else-if="fase === 'jugando'"
+        ref="arenaRef"
+        class="minijuego-arena"
+        :class="{ 'minijuego-arena-fullscreen': esPantallaCompleta }"
+      >
         <div class="minijuego-canvas-wrapper">
-          <div class="minijuego-marcador">
+          <div class="minijuego-marcador" style="flex-wrap: wrap; gap: 0.5rem;">
             <span>Tiempo: {{ Math.ceil(hud.tiempoRestante) }}s</span>
             <span>Marcador: {{ hud.golesFavor }} - {{ hud.golesContra }}</span>
             <span>Pelotas: {{ hud.pelotasEnCancha }} / {{ MAX_PELOTAS }}</span>
             <span class="numero">Puntos: {{ hud.puntaje }} pts</span>
+            <button
+              type="button"
+              class="btn btn-secondary btn-sm"
+              @click="alternarPantallaCompleta"
+            >
+              {{ esPantallaCompleta ? 'Salir Pantalla Completa' : 'Pantalla Completa' }}
+            </button>
           </div>
 
-          <canvas ref="canvasRef" :width="ANCHO" :height="ALTO" class="minijuego-canvas"></canvas>
+          <canvas
+            ref="canvasRef"
+            :width="ANCHO"
+            :height="ALTO"
+            class="minijuego-canvas minijuego-canvas-touch"
+            @touchstart.prevent="manejarTouchStart"
+            @touchmove.prevent="manejarTouchMove"
+            @mousedown="manejarMouseDown"
+            @mousemove="manejarMouseMove"
+          ></canvas>
+
           <p class="text-muted text-center" style="margin-top: 0.4rem; font-size: 0.85rem;">
-            Mové al Defensor con <strong>Flecha Izquierda / Derecha</strong> o <strong>A / D</strong>
+            En celular: deslizá el dedo en la cancha. En PC: <strong>Flechas / A - D</strong> o arrastrá con el mouse.
           </p>
         </div>
 

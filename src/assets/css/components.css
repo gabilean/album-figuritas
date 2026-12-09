@@ -1049,3 +1049,37 @@
     grid-template-columns: 1fr;
   }
 }
+
+.minijuego-canvas-touch {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: ew-resize;
+}
+
+.minijuego-arena-fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background-color: var(--color-bg-main);
+  padding: 0.75rem;
+  overflow-y: auto;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  align-content: start;
+}
+
+.minijuego-arena-fullscreen .minijuego-canvas {
+  max-height: 78vh;
+  width: auto;
+  max-width: 100%;
+}
+
+@media (max-width: 900px) {
+  .minijuego-arena-fullscreen {
+    grid-template-columns: 1fr;
+  }
+
+  .minijuego-arena-fullscreen .minijuego-canvas {
+    max-height: 62vh;
+  }
+}
