@@ -913,6 +913,7 @@
 }
 
 .minijuego-formacion-grid {
+  align-items: start;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 1rem;
