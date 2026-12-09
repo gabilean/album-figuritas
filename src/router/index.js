@@ -67,7 +67,7 @@ const routes = [
   {
   path: '/minijuego',
   name: 'minijuego',
-  component: () => import('@/views/MinijuegoView.vue'),
+  component: () => import('@/views/MiniJuegoView.vue'),
   meta: { requiresAuth: true }
 }
 ]
